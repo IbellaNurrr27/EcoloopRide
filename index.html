@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EcoLoop – Dedicated Rider Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+:root {
+  --eco-green: #4caf50; --eco-lime: #76c442; --eco-teal: #1a7a6e;
+  --eco-navy: #0a2422; --eco-black: #071a18; --eco-glass: rgba(255, 255, 255, 0.03);
+  --eco-border: rgba(76, 175, 80, 0.2); --eco-text: #e8f5e9; --eco-muted: #90a4a2;
+  --radius: 16px;
+  
+  /* ── GLOW ENGINE DEFINITIONS ── */
+  --glow-lime: 0 0 20px rgba(118, 196, 66, 0.4);
+  --glow-teal: 0 0 20px rgba(26, 122, 110, 0.4);
+  --glow-text-lime: 0 0 8px rgba(118, 196, 66, 0.6);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--eco-black); color: var(--eco-text); min-height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
+h1, h2, h3, h4 { font-family: 'Syne', sans-serif; font-weight: 800; }
+
+/* ── LOGIN WALL ── */
+#login-screen { position: fixed; inset: 0; background: radial-gradient(circle at 50% 50%, #0d5c52 0%, #071a18 100%); z-index: 1000; display: flex; justify-content: center; align-items: center; padding: 20px; }
+.login-card { 
+  background: rgba(7, 26, 24, 0.85); 
+  border: 1px solid var(--eco-border); 
+  padding: 40px; 
+  border-radius: var(--radius); 
+  width: 100%; 
+  max-width: 420px; 
+  text-align: center; 
+  backdrop-filter: blur(20px); 
+  box-shadow: var(--glow-teal);
+  transition: all 0.4s ease;
+}
+.login-card:hover {
+  border-color: var(--eco-lime);
+  box-shadow: var(--glow-lime), inset 0 0 15px rgba(118, 196, 66, 0.1);
+}
+.login-logo { font-size: 2.5rem; margin-bottom: 8px; transition: text-shadow 0.3s ease; }
+.login-card:hover .login-logo { text-shadow: var(--glow-text-lime); }
+.eco { color: var(--eco-lime); } .loop { color: var(--eco-teal); }
+.login-sub { color: var(--eco-muted); font-size: 0.85rem; margin-bottom: 32px; letter-spacing: 1px; text-transform: uppercase; }
+
+/* ── LAYOUTS ── */
+#app-interface { display: none; flex-direction: column; flex: 1; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; background: rgba(7, 26, 24, 0.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--eco-border); position: sticky; top: 0; z-index: 100; }
+.dashboard-grid { display: grid; grid-template-columns: 350px 1fr; gap: 24px; max-width: 1600px; width: 100%; margin: 0 auto; padding: 24px; flex: 1; }
+
+/* ── PANELS & CONTAINERS WITH GLOWS ── */
+.panel { 
+  background: var(--eco-glass); 
+  border: 1px solid var(--eco-border); 
+  border-radius: var(--radius); 
+  padding: 24px; 
+  display: flex; flex-direction: column; gap: 20px; 
+  backdrop-filter: blur(10px); 
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.panel:hover {
+  border-color: rgba(26, 122, 110, 0.6);
+  box-shadow: var(--glow-teal);
+  background: rgba(255, 255, 255, 0.05);
+}
+.section-lbl { font-size: 0.85rem; color: var(--eco-lime); letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+/* Rider Identity Profile Widget */
+.profile-card { background: rgba(0,0,0,0.3); border-radius: 12px; padding: 16px; border: 1px solid rgba(255,255,255,0.03); transition: all 0.3s ease; }
+.profile-card:hover {
+  border-color: var(--eco-lime);
+  box-shadow: 0 4px 15px rgba(118, 196, 66, 0.15);
+}
+.profile-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.avatar-box { width: 44px; height: 44px; background: var(--eco-teal); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; border: 1px solid var(--eco-lime); transition: transform 0.3s ease; }
+.profile-card:hover .avatar-box { transform: rotate(15deg); box-shadow: var(--glow-lime); }
+.stats-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+.stat-mini { background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid var(--eco-border); transition: all 0.3s ease; }
+.stat-mini:hover { border-color: var(--eco-lime); background: rgba(118,196,66,0.05); }
+.stat-mini div:first-child { font-size: 1.1rem; font-family: 'Syne'; color: var(--eco-lime); }
+.stat-mini div:last-child { font-size: 0.65rem; color: var(--eco-muted); text-transform: uppercase; }
+
+/* InDrive Style Match List Popups */
+.incoming-requests-pane { flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; max-height: 400px; }
+.request-popup-card { 
+  background: rgba(13, 92, 82, 0.15); 
+  border: 1px solid var(--eco-border); 
+  border-radius: 12px; 
+  padding: 16px; 
+  display: flex; flex-direction: column; gap: 10px; 
+  animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.request-popup-card:hover { 
+  transform: translateY(-2px); 
+  border-color: var(--eco-lime); 
+  box-shadow: var(--glow-lime);
+  background: rgba(13, 92, 82, 0.3);
+}
+@keyframes popIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+.badge-free { background: rgba(118,196,66,0.15); border: 1px solid var(--eco-lime); color: var(--eco-lime); font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+
+/* History Component */
+.history-list { display: flex; flex-direction: column; gap: 8px; font-size: 0.8rem; color: var(--eco-muted); max-height: 180px; overflow-y: auto; }
+.history-item { background: rgba(0,0,0,0.2); padding: 8px 12px; border-radius: 6px; border-left: 3px solid var(--eco-teal); display: flex; justify-content: space-between; transition: all 0.2s ease; }
+.history-item:hover { border-left-color: var(--eco-lime); background: rgba(255,255,255,0.03); color: #fff; }
+
+/* Right Node: Map Workspace Frame & Details Interaction Box */
+.map-workspace { display: grid; grid-template-rows: 1fr auto; gap: 16px; height: 100%; min-height: 650px; }
+#map-render-target { 
+  background: #0c1f1d; 
+  border-radius: var(--radius); 
+  border: 1px solid var(--eco-border); 
+  position: relative; z-index: 1; width: 100%; height: 100%; 
+  transition: border-color 0.3s ease;
+}
+#map-render-target:hover { border-color: var(--eco-teal); }
+.active-mission-card { 
+  display: none; 
+  background: linear-gradient(135deg, rgba(13,92,82,0.5), rgba(7,26,24,0.9)); 
+  border: 2px solid var(--eco-lime); 
+  border-radius: var(--radius); 
+  padding: 20px; 
+  animation: slideUp 0.4s ease;
+  box-shadow: var(--glow-lime);
+}
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ── TEXTBOXES & INPUT FIELDS WITH GLOWS ── */
+.field-input { 
+  width: 100%; 
+  background: rgba(255,255,255,0.04); 
+  border: 1px solid var(--eco-border); 
+  border-radius: 8px; 
+  padding: 12px; 
+  color: #fff; 
+  font-family: inherit; 
+  margin-bottom: 16px; 
+  outline: none; 
+  transition: all 0.3s ease;
+}
+.field-input:hover {
+  border-color: rgba(118, 196, 66, 0.5);
+  background: rgba(255,255,255,0.07);
+}
+.field-input:focus { 
+  border-color: var(--eco-lime); 
+  box-shadow: var(--glow-lime), inset 0 0 10px rgba(118, 196, 66, 0.1);
+  background: rgba(7, 26, 24, 0.9);
+}
+
+/* ── BUTTON CORRIDOR WITH DYNAMIC GLOWS ── */
+.btn-core { 
+  width: 100%; 
+  background: linear-gradient(135deg, var(--eco-lime), var(--eco-teal)); 
+  border: none; 
+  padding: 12px; 
+  border-radius: 8px; 
+  color: #fff; 
+  font-family: 'Syne'; 
+  font-weight: 800; 
+  cursor: pointer; 
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+.btn-core:hover { 
+  opacity: 1; 
+  box-shadow: var(--glow-lime);
+  transform: translateY(-1px);
+}
+.btn-action { 
+  background: transparent;
+  color: var(--eco-lime); 
+  border: 1px solid var(--eco-lime); 
+  padding: 6px 14px; 
+  border-radius: 6px; 
+  font-family: 'Syne'; 
+  font-weight: 700; 
+  font-size: 0.8rem; 
+  cursor: pointer; 
+  transition: all 0.2s ease;
+}
+.btn-action:hover {
+  background: var(--eco-lime);
+  color: var(--eco-black);
+  box-shadow: 0 0 12px rgba(118, 196, 66, 0.6);
+}
+.btn-complete { 
+  background: linear-gradient(135deg, #16a085, #117a65); 
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.btn-complete:hover {
+  box-shadow: 0 0 25px rgba(22, 160, 133, 0.7);
+}
+
+/* Custom Overrides for Leaflet Dark Theme Integration */
+.leaflet-layer, .leaflet-control-zoom-in, .leaflet-control-zoom-out { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+.leaflet-container { background: #071a18 !important; }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo"><span class="eco">Eco</span><span class="loop">Loop</span></div>
+    <div class="login-sub">Rider Secure Core Node</div>
+    <input type="text" id="node-rider-id" class="field-input" placeholder="Unique Rider Identification ID" value="EL-RIDER-782"/>
+    <input type="password" id="node-password" class="field-input" placeholder="Access PIN / Security Password" value="lahore55"/>
+    <button class="btn-core" onclick="authenticateTerminalInstance()">Initialize Connection</button>
+  </div>
+</div>
+
+<div id="app-interface">
+  <header class="topbar">
+    <div style="font-family:'Syne'; font-size:1.3rem;"><span class="eco">Eco</span><span class="loop">Loop</span> <span style="font-size:0.75rem; letter-spacing:1px; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:4px; margin-left:8px; border:1px solid var(--eco-border)">OPERATIONAL CONSOLE</span></div>
+    <div style="font-size:0.85rem; color:var(--eco-muted);"><i class="fa-solid fa-satellite-dish fa-fade" style="color:var(--eco-lime); margin-right:6px"></i> Connected: Lahore Real-time Cluster</div>
+  </header>
+
+  <main class="dashboard-grid">
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      
+      <div class="panel">
+        <span class="section-lbl"><i class="fa-solid fa-id-badge"></i> Active Operator Profile</span>
+        <div class="profile-card">
+          <div class="profile-meta">
+            <div class="avatar-box"><i class="fa-solid fa-helmet-safety"></i></div>
+            <div>
+              <h4 id="profile-display-id" style="color:#fff;">EL-RIDER-XXXX</h4>
+              <p style="font-size:0.75rem; color:var(--eco-muted);">Status: Active Dispatch Duty</p>
+            </div>
+          </div>
+          <div class="stats-strip">
+            <div class="stat-mini"><div id="profile-rating">4.9</div><div>Rating <i class="fa-solid fa-star" style="color:gold"></i></div></div>
+            <div class="stat-mini"><div id="profile-points">420</div><div>Rider Points</div></div>
+          </div>
+          <div style="font-size:0.7rem; color:rgba(118,196,66,0.8); margin-top:10px; text-align:center; background:rgba(118,196,66,0.05); padding:6px; border-radius:6px; border:1px solid rgba(118,196,66,0.2)">
+            <i class="fa-solid fa-gift"></i> Next Bonus Tier Unlocks at 500 Points
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1;">
+        <span class="section-lbl"><i class="fa-solid fa-tower-broadcast"></i> Live Requests Stream</span>
+        <div class="incoming-requests-pane" id="requests-feed-wrapper">
+          </div>
+      </div>
+
+      <div class="panel">
+        <span class="section-lbl"><i class="fa-solid fa-clock-rotate-left"></i> Completed Shifts Ledger</span>
+        <div class="history-list" id="history-feed-target">
+          <div class="history-item"><span>Gulberg III Hub Drop</span><span style="color:var(--eco-lime)">+30 Pts</span></div>
+          <div class="history-item"><span>DHA Phase 4 Residential</span><span style="color:var(--eco-lime)">+45 Pts</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="map-workspace">
+      <div id="map-render-target"></div>
+
+      <div class="active-mission-card" id="mission-drawer-node">
+        <div style="display:flex; justify-content:between; align-items:flex-start; margin-bottom:12px;">
+          <div>
+            <span class="section-lbl" style="margin-bottom:2px;"><i class="fa-solid fa-truck-ramp-box"></i> Active Operational Route</span>
+            <h3 id="md-customer-name" style="color:#fff; font-size:1.3rem; margin-top:2px;">Customer: Loading...</h3>
+          </div>
+          <div style="margin-left:auto; text-align:right;">
+            <span class="badge-free">FREE RECYCLING PICKUP</span>
+            <div id="md-points-value" style="font-size:0.8rem; color:var(--eco-lime); font-weight:bold; margin-top:4px;">+0 Points</div>
+          </div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; background:rgba(0,0,0,0.2); padding:14px; border-radius:8px; font-size:0.85rem; margin-bottom:16px;">
+          <div>
+            <p style="color:var(--eco-muted); font-size:0.7rem; text-transform:uppercase;">Collection Target Location</p>
+            <p id="md-address" style="font-weight:500; color:#fff; margin-top:2px;">Lahore, Pakistan</p>
+          </div>
+          <div>
+            <p style="color:var(--eco-muted); font-size:0.7rem; text-transform:uppercase;">Cargo Manifest Profile</p>
+            <p id="md-manifest" style="font-weight:500; color:#fff; margin-top:2px;">E-waste payload items</p>
+          </div>
+        </div>
+
+        <button class="btn-core btn-complete" onclick="finalizeMissionTransaction()">
+          <i class="fa-solid fa-signature"></i> Finalize Cargo Handshake & Complete Pickup
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// Mock Core Data Pool Modeling Real Lahore Coordinates 
+const mockRequestsQueue = [
+  { id: 101, name: "Zainab Malik", area: "Gulberg III, Lahore", lat: 31.5085, lng: 74.3516, manifest: "3 Broken Smartphones, Old Lithium Batteries", points: 45 },
+  { id: 102, name: "Bilal Siddiqui", area: "DHA Phase 5, Block C", lat: 31.4696, lng: 74.4012, manifest: "Defunct CRT Monitor, Power Supply Strips", points: 60 },
+  { id: 103, name: "Haris Ahmed", area: "Johar Town (Near Expo Center)", lat: 31.4654, lng: 74.2694, manifest: "Damaged Motherboards, Copper Cabling bundles", points: 50 },
+  { id: 104, name: "Dr. Amna", area: "Model Town, Block J", lat: 31.4842, lng: 74.3256, manifest: "Dead Workstation Tower (No Hard Drives)", points: 40 }
+];
+
+let mapInstance = null;
+let currentActiveMission = null;
+let currentTrackingMarker = null;
+let currentRiderPointsCount = 380;
+
+// Security Authorization Hook
+function authenticateTerminalInstance() {
+  const enteredRiderID = document.getElementById('node-rider-id').value.trim();
+  if(!enteredRiderID) { alert("Invalid Operational Account Credentials."); return; }
+  
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-interface').style.display = 'flex';
+  
+  document.getElementById('profile-display-id').innerText = enteredRiderID;
+  document.getElementById('profile-points').innerText = currentRiderPointsCount;
+
+  initializeGeographicalEngine();
+  beginInboundRequestSimulator();
+}
+
+function initializeGeographicalEngine() {
+  mapInstance = L.map('map-render-target').setView([31.4800, 74.3200], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(mapInstance);
+}
+
+function beginInboundRequestSimulator() {
+  let index = 0;
+  function triggerNextOrderPush() {
+    if(index < mockRequestsQueue.length) {
+      appendRequestToDispatcherStream(mockRequestsQueue[index]);
+      index++;
+      setTimeout(triggerNextOrderPush, 4500);
+    }
+  }
+  triggerNextOrderPush();
+}
+
+function appendRequestToDispatcherStream(requestObj) {
+  const container = document.getElementById('requests-feed-wrapper');
+  const card = document.createElement('div');
+  card.className = "request-popup-card";
+  card.id = `request-element-${requestObj.id}`;
+  
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.85rem; font-weight:700; color:#fff;"><i class="fa-solid fa-location-dot" style="color:var(--eco-lime)"></i> ${requestObj.area}</span>
+      <span class="badge-free">FREE</span>
+    </div>
+    <p style="font-size:0.75rem; color:var(--eco-muted); max-width:240px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;">Manifest: ${requestObj.manifest}</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+      <span style="font-size:0.8rem; font-weight:bold; color:var(--eco-lime); font-family:'Syne'">+${requestObj.points} Pts Value</span>
+      <button class="btn-action" onclick="commitRiderToOrder(${requestObj.id})">Accept Job</button>
+    </div>
+  `;
+  container.prepend(card);
+}
+
+function commitRiderToOrder(orderId) {
+  const matchInstance = mockRequestsQueue.find(r => r.id === orderId);
+  if(!matchInstance) return;
+  
+  currentActiveMission = matchInstance;
+  document.getElementById(`request-element-${orderId}`).remove();
+  
+  document.getElementById('md-customer-name').innerText = `Customer: ${matchInstance.name}`;
+  document.getElementById('md-address').innerText = matchInstance.area;
+  document.getElementById('md-manifest').innerText = matchInstance.manifest;
+  document.getElementById('md-points-value').innerText = `+${matchInstance.points} Rider Points`;
+  document.getElementById('mission-drawer-node').style.display = 'block';
+  
+  if(currentTrackingMarker) { mapInstance.removeLayer(currentTrackingMarker); }
+  
+  currentTrackingMarker = L.marker([matchInstance.lat, matchInstance.lng]).addTo(mapInstance)
+    .bindPopup(`<b>${matchInstance.name}</b><br>${matchInstance.area}`)
+    .openPopup();
+    
+  mapInstance.flyTo([matchInstance.lat, matchInstance.lng], 14, { animate: true, duration: 1.5 });
+}
+
+function finalizeMissionTransaction() {
+  if(!currentActiveMission) return;
+  
+  currentRiderPointsCount += currentActiveMission.points;
+  document.getElementById('profile-points').innerText = currentRiderPointsCount;
+  
+  const targetLedger = document.getElementById('history-feed-target');
+  const record = document.createElement('div');
+  record.className = "history-item";
+  record.innerHTML = `<span>${currentActiveMission.area.split(',')[0]} (Fulfilled)</span><span style="color:var(--eco-lime)">+${currentActiveMission.points} Pts</span>`;
+  targetLedger.prepend(record);
+  
+  if(currentTrackingMarker) { mapInstance.removeLayer(currentTrackingMarker); }
+  mapInstance.setView([31.4800, 74.3200], 12);
+  
+  document.getElementById('mission-drawer-node').style.display = 'none';
+  currentActiveMission = null;
+  
+  alert("Electronic waste courier transaction certified! Rider Points added toward performance bonus evaluations.");
+}
+</script>
+</body>
+</html>
